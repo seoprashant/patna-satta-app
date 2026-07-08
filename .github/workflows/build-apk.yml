@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      # android/ folder cloud mein generate hota hai — repo mein rakhne ki zarurat nahi
+      - name: Generate android scaffold
+        run: |
+          flutter create --org com.patnasattaking --project-name patna_satta_king --platforms android /tmp/scaffold
+          cp -r /tmp/scaffold/android android
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="patna_satta_king"/android:label="Patna Satta King"/' $MANIFEST
+          grep -q 'android.permission.INTERNET' $MANIFEST || \
+            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' $MANIFEST
+
+      - name: Build release APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk PatnaSattaKing.apk
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Patna Satta King v1.0.${{ github.run_number }}
+          files: PatnaSattaKing.apk
